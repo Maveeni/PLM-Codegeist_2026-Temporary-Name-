@@ -1,0 +1,7 @@
+patientId,sampleId,collectedAt,marker,type,value,unit,refLow,refHigh,critLow,critHigh,expected
+PT-2026-005,SMP-01,2026-12-03,HLA-B*57:01,genotype,Positive,status,,,,,Negative
+PT-2026-005,SMP-01,2026-12-03,APOE,genotype,e3/e4,allele,,,,,Wild-Type
+PT-2026-005,SMP-01,2026-12-03,Potassium,numeric,6.1,mmol/L,3.5,5.0,2.5,6.0,
+PT-2026-005,SMP-01,2026-12-03,Glucose,numeric,425,mg/dL,70,99,40,400,
+PT-2026-005,SMP-01,2026-12-03,Platelets,numeric,112,10^3/uL,150,450,50,1000,
+PT-2026-005,SMP-01,2026-12-03,ALT,numeric,84,U/L,7,56,0,500,

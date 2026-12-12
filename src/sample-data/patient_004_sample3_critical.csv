@@ -1,0 +1,7 @@
+patientId,sampleId,collectedAt,marker,type,value,unit,refLow,refHigh,critLow,critHigh,expected
+PT-2026-004,SMP-03,2026-12-11,BRCA1,genotype,Wild-Type,variant,,,,,Wild-Type
+PT-2026-004,SMP-03,2026-12-11,CYP2C19,genotype,*1/*2,allele,,,,,Wild-Type
+PT-2026-004,SMP-03,2026-12-11,Potassium,numeric,6.3,mmol/L,3.5,5.0,2.5,6.0,
+PT-2026-004,SMP-03,2026-12-11,Hemoglobin,numeric,6.8,g/dL,12.0,17.5,7.0,20.0,
+PT-2026-004,SMP-03,2026-12-11,cfDNA_Load,numeric,58.0,ng/mL,1.0,15.0,0.0,50.0,
+PT-2026-004,SMP-03,2026-12-11,WBC,numeric,14.6,10^3/uL,4.5,11.0,2.0,30.0,
