@@ -2,7 +2,15 @@
  * The backend logic behind each resolver. index.js just registers these.
  */
 import { AppError } from './errors';
-import { assertIssueAccess, canViewIssue, downloadAttachmentText, findNewestLabAttachment } from './jira';
+import {
+  addMentionComment,
+  assertActiveUser,
+  assertIssueAccess,
+  canViewIssue,
+  downloadAttachmentText,
+  findNewestLabAttachment,
+  markIssueEscalated,
+} from './jira';
 import { parseLab } from './parserAdapter';
 import {
   addAuditEntry,
@@ -27,6 +35,12 @@ const LOGGABLE_ACTIONS = ['unmask', 'escalate'];
 
 // An ID such as PT-0000-001. No spaces, so a full name can't pass as an ID.
 const PATIENT_ID_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
+
+// An Atlassian account ID, such as 712020:1a2b3c4d-....
+const ACCOUNT_ID_PATTERN = /^[A-Za-z0-9:_-]{1,128}$/;
+
+const ESCALATION_LABEL = 'critical-result';
+const MAX_REASON_LENGTH = 500;
 
 // A Jira issue key such as LAB-12.
 const ISSUE_KEY_PATTERN = /^[A-Z][A-Z0-9_]+-[0-9]+$/;
@@ -145,4 +159,77 @@ export async function logAction({ payload, context }) {
   }
   await assertIssueAccess(issueKey);
   return addAuditEntry(issueKey, accountId, payload.action);
+}
+
+/**
+ * The reason is typed by a person and ends up in a Jira comment, so refuse it if
+ * it repeats anything from the lab file. This cannot recognise patient names,
+ * because we never store them.
+ */
+function requireSafeReason(payload, rows) {
+  if (typeof payload.reason !== 'string') {
+    throw new AppError('INVALID_INPUT', 'A reason is required.');
+  }
+  // Collapse line breaks and repeated spaces into single spaces.
+  const reason = payload.reason.replace(/\s+/g, ' ').trim();
+  if (reason === '' || reason.length > MAX_REASON_LENGTH) {
+    throw new AppError('INVALID_INPUT', `A reason of 1 to ${MAX_REASON_LENGTH} characters is required.`);
+  }
+
+  // Read "6,8" as "6.8" so a comma decimal can't slip through.
+  const lowered = reason.toLowerCase().replace(/(\d),(\d)/g, '$1.$2');
+  const numbersInReason = (lowered.match(/\d+(\.\d+)?/g) ?? []).map(Number);
+
+  // True if the text appears on its own, not as part of a longer word.
+  const mentions = (text) => {
+    const escaped = String(text).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`).test(lowered);
+  };
+
+  const unsafe = rows.some(
+    (row) =>
+      lowered.includes(row.patientId.toLowerCase()) ||
+      (row.sampleId && mentions(row.sampleId)) ||
+      (typeof row.value === 'number' && numbersInReason.includes(row.value)) ||
+      (typeof row.value === 'string' && row.value !== '' && mentions(row.value))
+  );
+  if (unsafe) {
+    // Don't say what matched: the message could end up in a screenshot or log.
+    throw new AppError('UNSAFE_REASON', 'The reason must not contain patient IDs, sample IDs or lab values.');
+  }
+  return reason;
+}
+
+/**
+ * Raises the priority, labels the issue, @mentions a reviewer and logs it.
+ * The comment holds only a count of Critical markers and the user's reason.
+ */
+export async function escalateCase({ payload, context }) {
+  const issueKey = requireIssueKey(payload);
+  const accountId = requireAccountId(context);
+  const { reviewerAccountId } = payload;
+  if (typeof reviewerAccountId !== 'string' || !ACCOUNT_ID_PATTERN.test(reviewerAccountId)) {
+    throw new AppError('INVALID_INPUT', 'A valid reviewerAccountId is required.');
+  }
+
+  await assertIssueAccess(issueKey);
+  const labCase = await getStoredCase(issueKey);
+  if (!labCase) {
+    throw new AppError('NOT_PARSED', `${issueKey} has no parsed lab results. Parse the lab file first.`);
+  }
+  const criticalCount = labCase.rows.filter((row) => row.status === 'Critical').length;
+  if (criticalCount === 0) {
+    throw new AppError('NO_CRITICAL_RESULTS', `${issueKey} has no Critical markers to escalate.`);
+  }
+
+  // Check every input before changing anything in Jira.
+  const reason = requireSafeReason(payload, labCase.rows);
+  await assertActiveUser(reviewerAccountId);
+
+  const priority = await markIssueEscalated(issueKey, ESCALATION_LABEL);
+  const summary = `please review ${issueKey}. Critical markers: ${criticalCount}.`;
+  const commentId = await addMentionComment(issueKey, reviewerAccountId, summary, reason);
+  await addAuditEntry(issueKey, accountId, 'escalate');
+
+  return { issueKey, priority, label: ESCALATION_LABEL, criticalCount, commentId };
 }
