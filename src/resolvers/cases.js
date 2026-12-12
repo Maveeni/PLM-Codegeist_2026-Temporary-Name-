@@ -226,10 +226,10 @@ export async function escalateCase({ payload, context }) {
   const reason = requireSafeReason(payload, labCase.rows);
   await assertActiveUser(reviewerAccountId);
 
-  const priority = await markIssueEscalated(issueKey, ESCALATION_LABEL);
+  const { priority, priorityUnchanged } = await markIssueEscalated(issueKey, ESCALATION_LABEL);
   const summary = `please review ${issueKey}. Critical markers: ${criticalCount}.`;
   const commentId = await addMentionComment(issueKey, reviewerAccountId, summary, reason);
   await addAuditEntry(issueKey, accountId, 'escalate');
 
-  return { issueKey, priority, label: ESCALATION_LABEL, criticalCount, commentId };
+  return { issueKey, priority, priorityUnchanged, label: ESCALATION_LABEL, criticalCount, commentId };
 }

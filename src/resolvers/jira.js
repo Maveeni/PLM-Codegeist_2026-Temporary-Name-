@@ -112,11 +112,12 @@ export async function assertActiveUser(accountId) {
 }
 
 /**
- * Works out which priority an escalated issue should have:
+ * Works out whether an escalated issue's priority should change:
  *   - "High" if this issue's project offers it, otherwise the highest one it offers;
  *   - but an issue that is already above that keeps its priority (never downgrade).
  *
- * Returns { id, name }, or null if priority can't be edited on this issue.
+ * Returns { newId, name, unchanged }. `name` is the priority the issue will end up
+ * with (null if it has none). `newId` is only set when the priority must change.
  */
 async function pickEscalationPriority(issueKey) {
   const response = await api
@@ -129,35 +130,42 @@ async function pickEscalationPriority(issueKey) {
     throw new AppError('JIRA_ERROR', `Jira returned an error (${response.status}) while reading ${issueKey}.`);
   }
 
+  const issue = await fetchIssue(issueKey, 'priority');
+  const current = issue.fields?.priority ?? null;
+  const keepCurrent = { newId: null, name: current?.name ?? null, unchanged: true };
+
   // Jira lists the allowed priorities from highest to lowest.
   const allowed = (await response.json()).fields?.priority?.allowedValues ?? [];
+  // An empty list means priority can't be edited on this issue.
   if (allowed.length === 0) {
-    return null;
+    return keepCurrent;
   }
 
   const highIndex = allowed.findIndex((priority) => priority.name === 'High');
   const targetIndex = highIndex === -1 ? 0 : highIndex;
 
-  const issue = await fetchIssue(issueKey, 'priority');
-  const currentIndex = allowed.findIndex((priority) => priority.id === issue.fields?.priority?.id);
+  const currentIndex = allowed.findIndex((priority) => priority.id === current?.id);
 
   // A smaller index means a higher priority. -1 means "not in the list".
-  const keepCurrent = currentIndex !== -1 && currentIndex < targetIndex;
-  const { id, name } = allowed[keepCurrent ? currentIndex : targetIndex];
-  return { id, name };
+  if (currentIndex !== -1 && currentIndex <= targetIndex) {
+    return keepCurrent;
+  }
+  const { id, name } = allowed[targetIndex];
+  return { newId: id, name, unchanged: false };
 }
 
 /**
  * Raises the issue's priority and adds a label, in a single edit.
- * Returns the priority name now on the issue, or null if it couldn't be set.
+ * Returns { priority, priorityUnchanged }: the priority name now on the issue,
+ * and whether it was left as it was.
  */
 export async function markIssueEscalated(issueKey, label) {
   const priority = await pickEscalationPriority(issueKey);
 
   // "add" keeps the labels already on the issue.
   const body = { update: { labels: [{ add: label }] } };
-  if (priority) {
-    body.fields = { priority: { id: priority.id } };
+  if (priority.newId) {
+    body.fields = { priority: { id: priority.newId } };
   }
 
   const response = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}`, {
@@ -169,7 +177,7 @@ export async function markIssueEscalated(issueKey, label) {
   if (!response.ok) {
     throw new AppError('JIRA_ERROR', `Jira could not update ${issueKey} (${response.status}). Check that you can edit this issue.`);
   }
-  return priority?.name ?? null;
+  return { priority: priority.name, priorityUnchanged: priority.unchanged };
 }
 
 /**

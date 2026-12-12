@@ -103,7 +103,7 @@ The audit trail for an issue, newest first.
 
 Escalates a parsed case that has at least one Critical marker. **It changes the Jira issue**, so ask the user to confirm first. It:
 
-1. Sets priority **High**, or the highest the issue offers if there is no `High`. An issue already above High keeps its priority.
+1. Sets priority **High**, or the highest the issue offers if there is no `High`. An issue already at or above that keeps its priority.
 2. Adds the label `critical-result`, keeping existing labels.
 3. Posts a comment that @mentions the reviewer, with the issue key, the number of Critical markers and the reason.
 4. Logs an `escalate` audit entry. Don't also call `logAction`.
@@ -119,10 +119,17 @@ Get `reviewerAccountId` from the UI Kit `UserPicker`. `reason` is 1-500 characte
 **`data`**
 
 ```js
-{ issueKey: 'LAB-1', priority: 'High', label: 'critical-result', criticalCount: 1, commentId: '10100' }
+{
+  issueKey: 'LAB-1',
+  priority: 'High',
+  priorityUnchanged: false,
+  label: 'critical-result',
+  criticalCount: 1,
+  commentId: '10100'
+}
 ```
 
-`priority` is `null` if the issue has no editable priority field; the label and comment are still added.
+`priority` is the name of the priority now on the issue. `priorityUnchanged` is `true` if escalating left it as it was: it was already high enough, or it can't be edited on this issue (so it may be lower than High). The label and comment are still added. `priority` is `null` only if the issue has no priority at all.
 
 Calling it again posts another comment. If it fails with `JIRA_ERROR` while commenting, the priority and label may already have changed.
 
