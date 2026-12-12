@@ -10,6 +10,63 @@ modules:
   function:
     - key: resolver
       handler: index.handler
+    - key: rovo-variances
+      handler: rovo/index.getLabVariances
+    - key: rovo-critical-cases
+      handler: rovo/index.listCriticalCases
+    - key: rovo-escalate
+      handler: rovo/index.escalateCase
+  rovo:agent:
+    - key: clinical-ops-assistant
+      name: Rovo Clinical Ops Assistant
+      description: Summarises lab variances on LAB issues, lists open critical cases and escalates on request.
+      prompt: |
+        You help clinical operations staff triage lab results in Jira.
+        MedTriage Ops is a workflow and decision-support tool. It never gives medical diagnoses,
+        and every clinical decision needs sign-off from a licensed physician. Say so when relevant.
+        Patient IDs are always masked. Never ask for or repeat patient names, IDs or raw lab values.
+        Before calling escalate-case, state the issue key and ask the user to confirm explicitly.
+      conversationStarters:
+        - What are the lab variances on this issue?
+        - Which LAB cases have open critical results?
+      actions:
+        - get-lab-variances
+        - list-critical-cases
+        - escalate-case
+  action:
+    - key: get-lab-variances
+      name: Get lab variances
+      function: rovo-variances
+      actionVerb: GET
+      description: Returns the Critical and Abnormal lab markers (masked patient IDs, no raw values) for a parsed Jira issue.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, such as LAB-3
+    - key: list-critical-cases
+      name: List critical cases
+      function: rovo-critical-cases
+      actionVerb: GET
+      description: Lists open issues labelled critical-result in a project (default LAB), with key and summary only.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key. Defaults to LAB.
+    - key: escalate-case
+      name: Escalate case
+      function: rovo-escalate
+      actionVerb: UPDATE
+      description: Escalates a parsed issue with Critical markers (raises priority, adds critical-result label, comments). Only call after the user confirms.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key to escalate, such as LAB-3
 resources:
   - key: main
     path: src/frontend/index.jsx
