@@ -50,6 +50,23 @@ export async function canViewIssue(issueKey) {
   }
 }
 
+/**
+ * Returns the issues matching a JQL query that the current user can see.
+ * Only the first page is read, so at most `maxResults` issues come back.
+ */
+export async function searchIssues(jql, fields, maxResults) {
+  const response = await api
+    .asUser()
+    .requestJira(route`/rest/api/3/search/jql?jql=${jql}&fields=${fields}&maxResults=${maxResults}`, {
+      headers: { Accept: 'application/json' },
+    });
+
+  if (!response.ok) {
+    throw new AppError('JIRA_ERROR', `Jira returned an error (${response.status}) while searching for issues.`);
+  }
+  return (await response.json()).issues ?? [];
+}
+
 /** Returns the most recently uploaded .csv or .json attachment on the issue. */
 export async function findNewestLabAttachment(issueKey) {
   const issue = await fetchIssue(issueKey, 'attachment');
