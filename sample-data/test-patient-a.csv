@@ -1,0 +1,7 @@
+patientId,sampleId,collectedAt,marker,type,value,unit,refLow,refHigh,critLow,critHigh,expected
+P-001,S-A001,2026-12-10T08:00:00Z,Potassium,numeric,6.8,mmol/L,3.5,5.1,2.8,6.2,
+P-001,S-A001,2026-12-10T08:00:00Z,Hemoglobin,numeric,6.2,g/dL,12,17.5,7,20,
+P-001,S-A001,2026-12-10T08:00:00Z,Glucose,numeric,128,mg/dL,70,99,40,400,
+P-001,S-A001,2026-12-10T08:00:00Z,Creatinine,numeric,1.6,mg/dL,0.6,1.3,0.2,4,
+P-001,S-A001,2026-12-10T08:00:00Z,Sodium,numeric,140,mmol/L,135,145,120,160,
+P-001,S-A001,2026-12-10T08:00:00Z,CYP2C19,genotype,Wild-Type,,,,,,Wild-Type

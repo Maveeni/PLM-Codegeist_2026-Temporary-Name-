@@ -99,6 +99,42 @@ The audit trail for an issue, newest first.
 
 **Errors:** `INVALID_INPUT`, `ISSUE_NOT_FOUND`, `JIRA_ERROR`
 
+## escalateCase
+
+Escalates a parsed case that has at least one Critical marker. **It changes the Jira issue**, so ask the user to confirm first. It:
+
+1. Sets priority **High**, or the highest the issue offers if there is no `High`. An issue already at or above that keeps its priority.
+2. Adds the label `critical-result`, keeping existing labels.
+3. Posts a comment that @mentions the reviewer, with the issue key, the number of Critical markers and the reason.
+4. Logs an `escalate` audit entry. Don't also call `logAction`.
+
+**Input**
+
+```js
+{ issueKey: 'LAB-1', reviewerAccountId: '712020:abc...', reason: 'Needs physician sign-off today' }
+```
+
+Get `reviewerAccountId` from the UI Kit `UserPicker`. `reason` is 1-500 characters, and is rejected if it contains a patient ID, sample ID or lab value from the case. **Names can't be detected**, so tell the user not to type them.
+
+**`data`**
+
+```js
+{
+  issueKey: 'LAB-1',
+  priority: 'High',
+  priorityUnchanged: false,
+  label: 'critical-result',
+  criticalCount: 1,
+  commentId: '10100'
+}
+```
+
+`priority` is the name of the priority now on the issue. `priorityUnchanged` is `true` if escalating left it as it was: it was already high enough, or it can't be edited on this issue (so it may be lower than High). The label and comment are still added. `priority` is `null` only if the issue has no priority at all.
+
+Calling it again posts another comment. If it fails with `JIRA_ERROR` while commenting, the priority and label may already have changed.
+
+**Errors:** `INVALID_INPUT`, `ISSUE_NOT_FOUND`, `NOT_PARSED`, `NO_CRITICAL_RESULTS`, `UNSAFE_REASON`, `JIRA_ERROR`
+
 ## logAction
 
 Records an `unmask` or `escalate` in the audit trail. It **only logs**; it doesn't change the Jira issue. The user is taken from the Forge context, so don't send an account ID.
@@ -164,6 +200,9 @@ Fields that don't apply to a row are `null`.
 | `EMPTY_FILE` | The newest lab file is blank or has no rows. |
 | `PARSE_FAILED` | The file couldn't be parsed, or a row has an invalid `patientId` or `status`. |
 | `CASE_TOO_LARGE` | The file is over 2 MB, or the parsed result is over the 240 KiB storage limit. |
+| `NOT_PARSED` | The issue has no saved case yet. |
+| `NO_CRITICAL_RESULTS` | The saved case has no Critical markers. |
+| `UNSAFE_REASON` | The escalation reason repeats a patient ID, sample ID or lab value. |
 | `JIRA_ERROR` | Jira returned an unexpected error. |
 | `INTERNAL_ERROR` | Anything else. Details are in `forge logs`. |
 
