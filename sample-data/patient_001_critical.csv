@@ -1,0 +1,8 @@
+patientId,sampleId,collectedAt,marker,type,value,unit,refLow,refHigh,critLow,critHigh,expected
+PT-2026-001,SMP-01,2026-12-10,CYP2D6,genotype,Wild-Type,allele,,,,,Wild-Type
+PT-2026-001,SMP-01,2026-12-10,Potassium,numeric,6.4,mmol/L,3.5,5.0,2.5,6.0,
+PT-2026-001,SMP-01,2026-12-10,MTHFR_C677T,genotype,C/T,allele,,,,,Wild-Type
+PT-2026-001,SMP-01,2026-12-10,BRCA1,genotype,c.68_69delAG,variant,,,,,Wild-Type
+PT-2026-001,SMP-01,2026-12-10,Hemoglobin,numeric,6.2,g/dL,12.0,17.5,7.0,20.0,
+PT-2026-001,SMP-01,2026-12-10,Glucose,numeric,138,mg/dL,70,99,40,400,
+PT-2026-001,SMP-01,2026-12-10,WBC,numeric,7.4,10^3/uL,4.5,11.0,2.0,30.0,
